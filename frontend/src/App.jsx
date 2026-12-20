@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { apiFetch } from './api';
 import './App.css';
+import TicketList from './TicketList';
 
 function App() {
   const [email, setEmail] = useState('');
@@ -260,25 +261,7 @@ function App() {
 
       {message && <p>{message}</p>}
 
-      <ul>
-        {tickets.map((t) => (
-          <li key={t.id}>
-            {t.title} -{' '}
-            {user?.role === 'agent' || user?.role === 'admin' ? (
-              <select
-                value={t.status}
-                onChange={(e) => changeStatus(t.id, e.target.value)}
-              >
-                <option value="open">open</option>
-                <option value="in_progress">in_progress</option>
-                <option value="resolved">resolved</option>
-              </select>
-            ) : (
-              t.status
-            )}
-          </li>
-        ))}
-      </ul>
+      <TicketList tickets={tickets} user={user} onStatusChange={changeStatus} />
     </>
   );
 }
