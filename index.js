@@ -6,16 +6,55 @@ app.use(express.json());
 
 const pool = require('./db');
 
+const jwt = require('jsonwebtoken');
+
+
+function authenticate(req, res, next) {
+    const header = req.headers.authorization;
+
+    // Check whether token exists
+    if (!header || !header.startsWith('Bearer ')) {
+        return res.status(401).json({
+            message: 'Token required'
+        });
+    }
+
+    // Extract token
+    const token = header.split(' ')[1];
+
+    try {
+        const payload = jwt.verify(token, process.env.JWT_SECRET);
+
+        req.user = payload;
+
+        next();
+
+    } catch (error) {
+        return res.status(401).json({
+            message: 'Invalid or expired token'
+        });
+    }
+}
+
+function requireRole(...roles) {
+  return (req, res, next) => {
+    if (!roles.includes(req.user.role)) {
+      return res.status(403).json({ message: 'Forbidden' });
+    }
+    next();
+  };
+}
+
 // POST API - Create a ticket
 
-app.post('/tickets', async (req, res) => {
+
+app.post('/tickets', authenticate, async (req, res) => {
     try {
-        let { title, description, customer_id } = req.body;
-        if(!Number.isInteger(customer_id)){
-            return res.status(400).json({
-                message: 'Customer_id is invalid'
-            });
-        }
+        let { title, description } = req.body;
+
+        // Get customer ID from authenticated user
+        const customerId = req.user.id;
+
         // Validate title
         if (typeof title !== 'string' || title.trim() === '') {
             return res.status(400).json({
@@ -25,39 +64,35 @@ app.post('/tickets', async (req, res) => {
 
         title = title.trim();
 
-        // Insert ticket into PostgreSQL
         const result = await pool.query(
-            'INSERT INTO tickets (title, description, customer_id) VALUES ($1, $2, $3) RETURNING *',
-            [title, description, customer_id]
+            `INSERT INTO tickets (title, description, customer_id)
+             VALUES ($1, $2, $3)
+             RETURNING *`,
+            [title, description, customerId]
         );
 
         res.status(201).json(result.rows[0]);
 
-    } 
-catch (error) {
-    console.error('Error creating ticket:', error);
-    console.log('PostgreSQL error code:', error.code);
+    } catch (error) {
+        console.error('Error creating ticket:', error);
 
-    if (error.code === '23503') {
-        return res.status(400).json({
-            message: 'Invalid customer_id'
+        if (error.code === '23503') {
+            return res.status(400).json({
+                message: 'Invalid customer_id'
+            });
+        }
+
+        res.status(500).json({
+            message: 'Something went wrong while creating the ticket'
         });
     }
-
-    res.status(500).json({
-        message: 'Something went wrong while creating the ticket'
-    });
-}
-
 });
 
 
-
-app.get('/tickets/:id', async (req, res) => {
+app.get('/tickets/:id', authenticate, async (req, res) => {
     try {
         const id = Number(req.params.id);
 
-        // Validate ticket ID
         if (!Number.isInteger(id) || id <= 0) {
             return res.status(400).json({
                 message: 'Invalid ticket ID'
@@ -69,23 +104,28 @@ app.get('/tickets/:id', async (req, res) => {
             [id]
         );
 
-        // Check whether ticket exists
         if (result.rows.length === 0) {
             return res.status(404).json({
                 message: 'Ticket not found'
             });
         }
 
-        res.json(result.rows[0]);
+        const ticket = result.rows[0];
+
+        // Check ticket ownership
+        if (
+            req.user.role === 'customer' &&
+            ticket.customer_id !== req.user.id
+        ) {
+            return res.status(404).json({
+                message: 'Ticket not found'
+            });
+        }
+
+        res.json(ticket);
 
     } catch (error) {
         console.error('Error fetching ticket:', error);
-
-        if (error.code === '22P02') {
-            return res.status(400).json({
-                message: 'Invalid ticket ID'
-            });
-        }
 
         res.status(500).json({
             message: 'Something went wrong while fetching the ticket'
@@ -93,13 +133,24 @@ app.get('/tickets/:id', async (req, res) => {
     }
 });
 
-// GET API - Get all tickets
 
-app.get('/tickets', async (req, res) => {
+
+app.get('/tickets', authenticate, async (req, res) => {
     try {
-        const result = await pool.query(
-            'SELECT * FROM tickets ORDER BY id'
-        );
+        let result;
+
+        if (req.user.role === 'customer') {
+            // Customer sees only their own tickets
+            result = await pool.query(
+                'SELECT * FROM tickets WHERE customer_id = $1 ORDER BY id',
+                [req.user.id]
+            );
+        } else {
+            // Agents and admins see all tickets
+            result = await pool.query(
+                'SELECT * FROM tickets ORDER BY id'
+            );
+        }
 
         res.json(result.rows);
 
@@ -113,8 +164,7 @@ app.get('/tickets', async (req, res) => {
 });
 
 
-
-app.patch('/tickets/:id/status', async (req, res) => {
+app.patch('/tickets/:id/status', authenticate,requireRole('agent', 'admin'),async (req, res) => {
     try {
         const id = Number(req.params.id);
         const { status } = req.body;
@@ -158,7 +208,6 @@ app.patch('/tickets/:id/status', async (req, res) => {
     }
 });
 
-
 app.post('/auth/register', async (req, res) => {
     try {
         let { name, email, password } = req.body;
@@ -175,7 +224,7 @@ app.post('/auth/register', async (req, res) => {
         }
 
         name = name.trim();
-        email = email.trim();
+        email = email.trim().toLowerCase();
 
         // Hash password
         const passwordHash = await bcrypt.hash(password, 10);
@@ -206,7 +255,65 @@ app.post('/auth/register', async (req, res) => {
     }
 });
 
+app.post('/auth/login', async (req, res) => {
+    try {
+        let { email, password } = req.body;
 
+        // Validate input
+        if (
+            typeof email !== 'string' || email.trim() === '' ||
+            typeof password !== 'string' || password.trim() === ''
+        ) {
+            return res.status(400).json({
+                message: 'Email and password are required'
+            });
+        }
+
+        email = email.trim().toLowerCase();
+
+        // Find user by email
+        const result = await pool.query(
+            'SELECT * FROM users WHERE email = $1',
+            [email]
+        );
+
+        // Check if user exists
+        if (result.rows.length === 0) {
+            return res.status(401).json({
+                message: 'Invalid email or password'
+            });
+        }
+
+        const user = result.rows[0];
+
+        // Compare entered password with stored hash
+        const isPasswordCorrect = await bcrypt.compare(
+            password,
+            user.password_hash
+        );
+
+        if (!isPasswordCorrect) {
+            return res.status(401).json({
+                message: 'Invalid email or password'
+            });
+        }
+
+        // Login successful
+        const token = jwt.sign(
+  { id: user.id, role: user.role },
+  process.env.JWT_SECRET,
+  { expiresIn: '1h' }
+);
+res.status(200).json({ token, user: { id: user.id, name: user.name, email: user.email, role: user.role } });
+
+    } catch (error) {
+        console.error('Login error:', error);
+
+        res.status(500).json({
+            message: 'Something went wrong during login'
+        });
+    }
+});
 // Start server
 const port = 3000;
 app.get('/',(req,res) => {
