@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { apiFetch } from './api';
 
 function App() {
   const [email, setEmail] = useState('');
@@ -16,16 +17,11 @@ function App() {
 
   async function loadTickets() {
     try {
-      const response = await fetch('http://localhost:3000/tickets', {
-        headers: { Authorization: 'Bearer ' + localStorage.getItem('token') },
-      });
+      const response = await apiFetch('/tickets');
+      if (handleUnauthorized(response)) return;
 
       if (response.ok) {
         setTickets(await response.json());
-      } else if (response.status === 401) {
-        // Token missing or expired: log out and tell the user
-        logout();
-        setMessage('Session expired, please log in again');
       } else {
         const data = await response.json();
         setMessage(data.message);
@@ -72,14 +68,11 @@ function App() {
     e.preventDefault();
 
     try {
-      const response = await fetch('http://localhost:3000/tickets', {
+      const response = await apiFetch('/tickets', {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + localStorage.getItem('token'),
-        },
         body: JSON.stringify({ title, description }),
       });
+      if (handleUnauthorized(response)) return;
 
       const data = await response.json();
 
@@ -98,14 +91,11 @@ function App() {
 
   async function changeStatus(id, status) {
     try {
-      const response = await fetch('http://localhost:3000/tickets/' + id + '/status', {
+      const response = await apiFetch('/tickets/' + id + '/status', {
         method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: 'Bearer ' + localStorage.getItem('token'),
-        },
         body: JSON.stringify({ status }),
       });
+      if (handleUnauthorized(response)) return;
 
       if (response.ok) {
         loadTickets();
@@ -117,6 +107,16 @@ function App() {
       console.error('Changing status failed:', error);
       setMessage('Could not reach the server');
     }
+  }
+
+  // Returns true if the response was a 401 and the user was logged out
+  function handleUnauthorized(response) {
+    if (response.status === 401) {
+      logout();
+      setMessage('Session expired, please log in again');
+      return true;
+    }
+    return false;
   }
 
   function logout() {
