@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { apiFetch } from './api';
+import './App.css';
 
 function App() {
   const [email, setEmail] = useState('');
@@ -10,6 +11,10 @@ function App() {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('user')));
+  const [name, setName] = useState('');
+  const [regEmail, setRegEmail] = useState('');
+  const [regPassword, setRegPassword] = useState('');
+  const [showRegister, setShowRegister] = useState(false);
 
   function showUser(user) {
     setMessage(`Logged in as ${user.name} (${user.email})`);
@@ -62,6 +67,33 @@ function App() {
   function handleSubmit(e) {
     e.preventDefault();
     login();
+  }
+
+  async function register(e) {
+    e.preventDefault();
+
+    try {
+      const response = await apiFetch('/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({ name, email: regEmail, password: regPassword }),
+      });
+
+      const data = await response.json();
+
+      if (response.ok) {
+        setName('');
+        setRegEmail('');
+        setRegPassword('');
+        setShowRegister(false);
+        setMessage('Registered, please log in');
+      } else {
+        // 409 (email already used), 400 (missing fields) and other errors
+        setMessage(data.message);
+      }
+    } catch (error) {
+      console.error('Register request failed:', error);
+      setMessage('Could not reach the server');
+    }
   }
 
   async function createTicket(e) {
@@ -139,22 +171,70 @@ function App() {
 
   return (
     <>
-      {!loggedIn && (
-        <form onSubmit={handleSubmit}>
-          <input
-            type="email"
-            placeholder="Email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <input
-            type="password"
-            placeholder="Password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <button type="submit">Log in</button>
-        </form>
+      {!loggedIn && !showRegister && (
+        <>
+          <form onSubmit={handleSubmit}>
+            <input
+              type="email"
+              placeholder="Email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <input
+              type="password"
+              placeholder="Password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+            <button type="submit">Log in</button>
+          </form>
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              setShowRegister(true);
+              setMessage('');
+            }}
+          >
+            No account? Register
+          </button>
+        </>
+      )}
+
+      {!loggedIn && showRegister && (
+        <>
+          <form onSubmit={register}>
+            <input
+              type="text"
+              placeholder="Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+            <input
+              type="email"
+              placeholder="Email"
+              value={regEmail}
+              onChange={(e) => setRegEmail(e.target.value)}
+            />
+            <input
+              type="password"
+              placeholder="Password"
+              value={regPassword}
+              onChange={(e) => setRegPassword(e.target.value)}
+            />
+            <button type="submit">Register</button>
+          </form>
+          <button
+            type="button"
+            className="link-button"
+            onClick={() => {
+              setShowRegister(false);
+              setMessage('');
+            }}
+          >
+            Already have an account? Log in
+          </button>
+        </>
       )}
 
       {loggedIn && (
