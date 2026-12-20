@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { apiFetch } from './api';
 import './App.css';
 import TicketList from './TicketList';
+import CreateTicketForm from './CreateTicketForm';
 
 function App() {
   const [email, setEmail] = useState('');
@@ -9,8 +10,6 @@ function App() {
   const [message, setMessage] = useState('');
   const [tickets, setTickets] = useState([]);
   const [loggedIn, setLoggedIn] = useState(() => !!localStorage.getItem('token'));
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
   const [user, setUser] = useState(() => JSON.parse(localStorage.getItem('user')));
   const [name, setName] = useState('');
   const [regEmail, setRegEmail] = useState('');
@@ -97,28 +96,27 @@ function App() {
     }
   }
 
-  async function createTicket(e) {
-    e.preventDefault();
-
+  async function createTicket(title, description) {
     try {
       const response = await apiFetch('/tickets', {
         method: 'POST',
         body: JSON.stringify({ title, description }),
       });
-      if (handleUnauthorized(response)) return;
+      if (handleUnauthorized(response)) return false;
 
       const data = await response.json();
 
       if (response.ok) {
-        setTitle('');
-        setDescription('');
         loadTickets();
+        return true;
       } else {
         setMessage(data.message);
+        return false;
       }
     } catch (error) {
       console.error('Creating ticket failed:', error);
       setMessage('Could not reach the server');
+      return false;
     }
   }
 
@@ -242,20 +240,7 @@ function App() {
         <>
           <button onClick={logout}>Log out</button>
 
-          <form onSubmit={createTicket}>
-            <input
-              type="text"
-              placeholder="Title"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-            />
-            <textarea
-              placeholder="Description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-            <button type="submit">Create ticket</button>
-          </form>
+          <CreateTicketForm onCreate={createTicket} />
         </>
       )}
 
