@@ -3,6 +3,9 @@ import { apiFetch } from './api';
 import './App.css';
 import TicketList from './TicketList';
 import CreateTicketForm from './CreateTicketForm';
+import LoginPage from './LoginPage';
+import ProtectedRoute from './ProtectedRoute';
+import { Link, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 
 function App() {
   const [email, setEmail] = useState('');
@@ -15,6 +18,7 @@ function App() {
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
   const [showRegister, setShowRegister] = useState(false);
+  const navigate = useNavigate();
 
   function showUser(user) {
     setMessage(`Logged in as ${user.name} (${user.email})`);
@@ -55,6 +59,7 @@ function App() {
         setLoggedIn(true);
         showUser(data.user);
         loadTickets();
+        navigate('/tickets');
       } else {
         setMessage(data.message);
       }
@@ -170,34 +175,47 @@ function App() {
 
   return (
     <>
+      <nav>
+        <Link to="/login">Login</Link> | <Link to="/tickets">Tickets</Link>
+      </nav>
+
+      <Routes>
+        <Route
+          path="/login"
+          element={
+            <LoginPage
+              email={email}
+              password={password}
+              onEmailChange={setEmail}
+              onPasswordChange={setPassword}
+              onSubmit={handleSubmit}
+            />
+          }
+        />
+        <Route
+          path="/tickets"
+          element={
+            <ProtectedRoute loggedIn={loggedIn}>
+              <button onClick={logout}>Log out</button>
+              <CreateTicketForm onCreate={createTicket} />
+              <TicketList tickets={tickets} user={user} onStatusChange={changeStatus} />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+
       {!loggedIn && !showRegister && (
-        <>
-          <form onSubmit={handleSubmit}>
-            <input
-              type="email"
-              placeholder="Email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-            <input
-              type="password"
-              placeholder="Password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-            <button type="submit">Log in</button>
-          </form>
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => {
-              setShowRegister(true);
-              setMessage('');
-            }}
-          >
-            No account? Register
-          </button>
-        </>
+        <button
+          type="button"
+          className="link-button"
+          onClick={() => {
+            setShowRegister(true);
+            setMessage('');
+          }}
+        >
+          No account? Register
+        </button>
       )}
 
       {!loggedIn && showRegister && (
@@ -236,17 +254,7 @@ function App() {
         </>
       )}
 
-      {loggedIn && (
-        <>
-          <button onClick={logout}>Log out</button>
-
-          <CreateTicketForm onCreate={createTicket} />
-        </>
-      )}
-
       {message && <p>{message}</p>}
-
-      <TicketList tickets={tickets} user={user} onStatusChange={changeStatus} />
     </>
   );
 }
