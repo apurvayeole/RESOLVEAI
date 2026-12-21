@@ -4,6 +4,7 @@ import './App.css';
 import TicketList from './TicketList';
 import CreateTicketForm from './CreateTicketForm';
 import LoginPage from './LoginPage';
+import RegisterPage from './RegisterPage';
 import ProtectedRoute from './ProtectedRoute';
 import { Link, Routes, Route, Navigate, useNavigate } from 'react-router-dom';
 
@@ -17,7 +18,6 @@ function App() {
   const [name, setName] = useState('');
   const [regEmail, setRegEmail] = useState('');
   const [regPassword, setRegPassword] = useState('');
-  const [showRegister, setShowRegister] = useState(false);
   const navigate = useNavigate();
 
   function showUser(user) {
@@ -89,7 +89,7 @@ function App() {
         setName('');
         setRegEmail('');
         setRegPassword('');
-        setShowRegister(false);
+        navigate('/login');
         setMessage('Registered, please log in');
       } else {
         // 409 (email already used), 400 (missing fields) and other errors
@@ -193,6 +193,20 @@ function App() {
           }
         />
         <Route
+          path="/register"
+          element={
+            <RegisterPage
+              name={name}
+              email={regEmail}
+              password={regPassword}
+              onNameChange={setName}
+              onEmailChange={setRegEmail}
+              onPasswordChange={setRegPassword}
+              onSubmit={register}
+            />
+          }
+        />
+        <Route
           path="/tickets"
           element={
             <ProtectedRoute loggedIn={loggedIn}>
@@ -204,55 +218,6 @@ function App() {
         />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
-
-      {!loggedIn && !showRegister && (
-        <button
-          type="button"
-          className="link-button"
-          onClick={() => {
-            setShowRegister(true);
-            setMessage('');
-          }}
-        >
-          No account? Register
-        </button>
-      )}
-
-      {!loggedIn && showRegister && (
-        <>
-          <form onSubmit={register}>
-            <input
-              type="text"
-              placeholder="Name"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-            <input
-              type="email"
-              placeholder="Email"
-              value={regEmail}
-              onChange={(e) => setRegEmail(e.target.value)}
-            />
-            <input
-              type="password"
-              placeholder="Password"
-              value={regPassword}
-              onChange={(e) => setRegPassword(e.target.value)}
-            />
-            <button type="submit">Register</button>
-          </form>
-          <button
-            type="button"
-            className="link-button"
-            onClick={() => {
-              setShowRegister(false);
-              setMessage('');
-            }}
-          >
-            Already have an account? Log in
-          </button>
-        </>
-      )}
 
       {message && <p>{message}</p>}
     </>
