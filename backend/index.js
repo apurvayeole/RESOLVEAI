@@ -7,6 +7,7 @@ app.use(cors({ origin: 'http://localhost:5173' }));
 app.use(express.json());
 
 const pool = require('./db');
+const { summarizeTicket } = require('./ai');
 
 const jwt = require('jsonwebtoken');
 
@@ -207,6 +208,40 @@ app.patch('/tickets/:id/status', authenticate,requireRole('agent', 'admin'),asyn
         res.status(500).json({
             message: 'Something went wrong while updating the ticket'
         });
+    }
+});
+
+// POST API - AI summary of a ticket (agents and admins only)
+app.post('/tickets/:id/summary', authenticate, requireRole('agent', 'admin'), async (req, res) => {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ message: 'Invalid ticket ID' });
+    }
+
+    let ticket;
+    try {
+        const result = await pool.query(
+            'SELECT title, description FROM tickets WHERE id = $1',
+            [id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ message: 'Ticket not found' });
+        }
+
+        ticket = result.rows[0];
+    } catch (error) {
+        console.error('Error loading ticket for summary:', error);
+        return res.status(500).json({ message: 'Something went wrong while loading the ticket' });
+    }
+
+    try {
+        const summary = await summarizeTicket(ticket.title, ticket.description);
+        res.json({ summary });
+    } catch (error) {
+        console.error('Gemini summary failed:', error);
+        res.status(502).json({ message: 'AI service failed to summarize the ticket, please try again later' });
     }
 });
 
