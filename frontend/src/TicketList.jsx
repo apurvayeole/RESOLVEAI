@@ -14,7 +14,7 @@ function TicketList({ tickets, user, onStatusChange }) {
               <option value="resolved">resolved</option>
             </select>
           ) : (
-            t.status
+            <span className={'badge badge-' + t.status}>{t.status}</span>
           )}
         </li>
       ))}

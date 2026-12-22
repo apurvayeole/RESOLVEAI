@@ -174,9 +174,10 @@ function App() {
   }, []);
 
   return (
-    <>
+    <div className="container">
       <nav>
-        <Link to="/login">Login</Link> | <Link to="/tickets">Tickets</Link>
+        <Link to="/login" onClick={() => setMessage('')}>Login</Link> |{' '}
+        <Link to="/tickets" onClick={() => setMessage('')}>Tickets</Link>
       </nav>
 
       <Routes>
@@ -189,6 +190,7 @@ function App() {
               onEmailChange={setEmail}
               onPasswordChange={setPassword}
               onSubmit={handleSubmit}
+              onLinkClick={() => setMessage('')}
             />
           }
         />
@@ -203,6 +205,7 @@ function App() {
               onEmailChange={setRegEmail}
               onPasswordChange={setRegPassword}
               onSubmit={register}
+              onLinkClick={() => setMessage('')}
             />
           }
         />
@@ -219,8 +222,8 @@ function App() {
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
 
-      {message && <p>{message}</p>}
-    </>
+      {message && <p className="message">{message}</p>}
+    </div>
   );
 }
 

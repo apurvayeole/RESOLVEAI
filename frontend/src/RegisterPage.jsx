@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 
-function RegisterPage({ name, email, password, onNameChange, onEmailChange, onPasswordChange, onSubmit }) {
+function RegisterPage({ name, email, password, onNameChange, onEmailChange, onPasswordChange, onSubmit, onLinkClick }) {
   return (
     <>
       <form onSubmit={onSubmit}>
@@ -24,7 +24,7 @@ function RegisterPage({ name, email, password, onNameChange, onEmailChange, onPa
         />
         <button type="submit">Register</button>
       </form>
-      <Link to="/login">Already have an account? Log in</Link>
+      <Link to="/login" onClick={onLinkClick}>Already have an account? Log in</Link>
     </>
   );
 }
