@@ -1,22 +1,16 @@
-function TicketList({ tickets, user, onStatusChange }) {
+import TicketRow from './TicketRow';
+
+function TicketList({ tickets, user, onStatusChange, onSummarize }) {
   return (
     <ul>
       {tickets.map((t) => (
-        <li key={t.id}>
-          {t.title} -{' '}
-          {user?.role === 'agent' || user?.role === 'admin' ? (
-            <select
-              value={t.status}
-              onChange={(e) => onStatusChange(t.id, e.target.value)}
-            >
-              <option value="open">open</option>
-              <option value="in_progress">in_progress</option>
-              <option value="resolved">resolved</option>
-            </select>
-          ) : (
-            <span className={'badge badge-' + t.status}>{t.status}</span>
-          )}
-        </li>
+        <TicketRow
+          key={t.id}
+          ticket={t}
+          user={user}
+          onStatusChange={onStatusChange}
+          onSummarize={onSummarize}
+        />
       ))}
     </ul>
   );

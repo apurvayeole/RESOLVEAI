@@ -145,6 +145,23 @@ function App() {
     }
   }
 
+  // Returns the summary text, or null on any error (the row shows the error)
+  async function summarizeTicket(id) {
+    try {
+      const response = await apiFetch('/tickets/' + id + '/summary', { method: 'POST' });
+      if (handleUnauthorized(response)) return null;
+
+      if (response.ok) {
+        const data = await response.json();
+        return data.summary;
+      }
+      return null;
+    } catch (error) {
+      console.error('Summarizing ticket failed:', error);
+      return null;
+    }
+  }
+
   // Returns true if the response was a 401 and the user was logged out
   function handleUnauthorized(response) {
     if (response.status === 401) {
@@ -215,7 +232,12 @@ function App() {
             <ProtectedRoute loggedIn={loggedIn}>
               <button onClick={logout}>Log out</button>
               <CreateTicketForm onCreate={createTicket} />
-              <TicketList tickets={tickets} user={user} onStatusChange={changeStatus} />
+              <TicketList
+                tickets={tickets}
+                user={user}
+                onStatusChange={changeStatus}
+                onSummarize={summarizeTicket}
+              />
             </ProtectedRoute>
           }
         />
