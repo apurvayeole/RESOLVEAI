@@ -7,7 +7,7 @@ app.use(cors({ origin: 'http://localhost:5173' }));
 app.use(express.json());
 
 const pool = require('./db');
-const { summarizeTicket, suggestReply } = require('./ai');
+const { summarizeTicket, suggestReply, categorizeTicket, CATEGORIES } = require('./ai');
 
 const jwt = require('jsonwebtoken');
 
@@ -276,6 +276,45 @@ app.post('/tickets/:id/suggest-reply', authenticate, requireRole('agent', 'admin
     } catch (error) {
         console.error('Gemini reply failed:', error);
         res.status(502).json({ message: 'AI service failed to suggest a reply, please try again later' });
+    }
+});
+
+// POST API - AI category for a ticket (agents and admins only)
+app.post('/tickets/:id/categorize', authenticate, requireRole('agent', 'admin'), async (req, res) => {
+    const id = Number(req.params.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+        return res.status(400).json({ message: 'Invalid ticket ID' });
+    }
+
+    let ticket;
+    try {
+        const result = await pool.query(
+            'SELECT title, description FROM tickets WHERE id = $1',
+            [id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ message: 'Ticket not found' });
+        }
+
+        ticket = result.rows[0];
+    } catch (error) {
+        console.error('Error loading ticket for category:', error);
+        return res.status(500).json({ message: 'Something went wrong while loading the ticket' });
+    }
+
+    try {
+        const answer = await categorizeTicket(ticket.title, ticket.description);
+
+        // Never trust the AI's answer: clean it, then check it against our list
+        const cleaned = answer.trim().toLowerCase();
+        const category = CATEGORIES.includes(cleaned) ? cleaned : 'other';
+
+        res.json({ category });
+    } catch (error) {
+        console.error('Gemini categorize failed:', error);
+        res.status(502).json({ message: 'AI service failed to categorize the ticket, please try again later' });
     }
 });
 
