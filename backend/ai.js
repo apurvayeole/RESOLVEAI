@@ -49,4 +49,18 @@ async function suggestReply(title, description) {
   return askGemini(prompt);
 }
 
-module.exports = { summarizeTicket, suggestReply };
+// The only categories the app accepts
+const CATEGORIES = ['billing', 'login', 'bug', 'other'];
+
+async function categorizeTicket(title, description) {
+  const prompt =
+    'Categorize the support ticket below.\n' +
+    'Answer with exactly one word from this list: ' + CATEGORIES.join(', ') + '.\n' +
+    'Rules:\n' +
+    '- If none of the others clearly fits, answer other.\n' +
+    '- No punctuation, no explanation, only the one word.\n\n' +
+    ticketBlock(title, description);
+  return askGemini(prompt);
+}
+
+module.exports = { summarizeTicket, suggestReply, categorizeTicket, CATEGORIES };
