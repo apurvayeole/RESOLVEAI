@@ -3,6 +3,7 @@ import { apiFetch } from './api';
 import './App.css';
 import TicketList from './TicketList';
 import CreateTicketForm from './CreateTicketForm';
+import AskBox from './AskBox';
 import LoginPage from './LoginPage';
 import RegisterPage from './RegisterPage';
 import ProtectedRoute from './ProtectedRoute';
@@ -190,6 +191,7 @@ function App() {
     }
   }, []);
 
+ 
   return (
     <div className="container">
       <nav>
@@ -231,6 +233,7 @@ function App() {
           element={
             <ProtectedRoute loggedIn={loggedIn}>
               <button onClick={logout}>Log out</button>
+              {user?.role === 'customer' && <AskBox onUnauthorized={handleUnauthorized} />}
               <CreateTicketForm onCreate={createTicket} />
               <TicketList
                 tickets={tickets}
