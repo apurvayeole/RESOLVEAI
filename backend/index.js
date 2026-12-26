@@ -8,7 +8,7 @@ app.use(express.json());
 
 const pool = require('./db');
 const { summarizeTicket, suggestReply, categorizeTicket, CATEGORIES } = require('./ai');
-
+const { answerQuestion } = require('./rag');
 const jwt = require('jsonwebtoken');
 
 
@@ -424,6 +424,21 @@ res.status(200).json({ token, user: { id: user.id, name: user.name, email: user.
         });
     }
 });
+
+ app.post('/ask', authenticate, async(req, res) => {
+    try{
+    const{question} = req.body || {};
+    if (typeof question !== 'string' || question.trim() === '') {
+            return res.status(400).json({ message: 'Question is required' });
+        }
+    
+    const result = await answerQuestion(question.trim());
+    res.json(result);
+    }catch(error){
+        console.error('Ask failed:', error);
+        res.status(502).json({ message: 'AI service failed to answer, please try again later' });
+    }
+  })
 // Start server
 const port = 3000;
 app.get('/',(req,res) => {

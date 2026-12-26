@@ -19,7 +19,7 @@ async function main() {
 
   // pgvector expects a string like '[0.1,0.2,...]'
   const result = await pool.query(
-    `INSERT INTO kb_chunks (article_title, content, embedding)
+  `INSERT INTO kb_chunks (article_title, content, embedding)
      VALUES ($1, $2, $3::vector)
      RETURNING id`,
     [title, content, JSON.stringify(embedding)]
