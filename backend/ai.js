@@ -1,7 +1,7 @@
 require('dotenv').config();
 const { GoogleGenAI } = require('@google/genai');
 
-const MODEL = 'gemini-helium';
+const MODEL = 'gemini-2.5-flash';
 
 // Reads GEMINI_API_KEY from the environment
 const ai = new GoogleGenAI({});
