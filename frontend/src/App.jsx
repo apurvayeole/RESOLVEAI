@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { apiFetch } from './api';
+import './socket';
 import './App.css';
 import TicketList from './TicketList';
 import CreateTicketForm from './CreateTicketForm';
