@@ -1,7 +1,11 @@
 const express = require('express');
+const http = require('http');
+const { Server } = require('socket.io');
 const cors = require('cors');
 const bcrypt = require('bcrypt');
 const app = express();
+const server = http.createServer(app);
+const io = new Server(server, { cors: { origin: 'http://localhost:5173' } });
 
 app.use(cors({ origin: 'http://localhost:5173' }));
 app.use(express.json());
@@ -445,6 +449,36 @@ app.get('/',(req,res) => {
     res.send("ResolveAI server is running!");
 });
 
-app.listen(port, ()=>{
-    console.log(`Server is running on port : ${port} http://localhost:3000`)
-})
+// Runs once per connection attempt, before 'connection' fires
+io.use((socket, next) => {
+    const token = socket.handshake.auth.token;
+
+    if (!token) {
+        return next(new Error('no token'));
+    }
+
+    try {
+        const payload = jwt.verify(token, process.env.JWT_SECRET);
+        socket.user = payload;
+        next();
+    } catch (error) {
+        next(new Error('bad token'));
+    }
+});
+
+io.on('connection', (socket) => {
+    console.log('connected', socket.id, 'user', socket.user.id, socket.user.role);
+
+    // Staff share one room; each customer gets a private room
+    const isStaff = ['agent', 'admin'].includes(socket.user.role);
+    const room = isStaff ? 'agents' : 'user:' + socket.user.id;
+
+    socket.join(room);
+    console.log('joined room', room);
+
+    socket.on('disconnect', () => console.log('disconnected', socket.id));
+});
+
+server.listen(port, () => {
+    console.log(`Server is running on port : ${port} http://localhost:3000`);
+});
