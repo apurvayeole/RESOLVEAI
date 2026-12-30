@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { apiFetch } from './api';
-import './socket';
+import { socket } from './socket';
 import './App.css';
 import TicketList from './TicketList';
 import CreateTicketForm from './CreateTicketForm';
@@ -191,6 +191,14 @@ function App() {
       loadTickets();
     }
   }, []);
+
+  // Keep the socket connected only while the user is logged in
+  useEffect(() => {
+    if (!loggedIn) return;
+
+    socket.connect();
+    return () => socket.disconnect();
+  }, [loggedIn]);
 
  
   return (
