@@ -5,6 +5,7 @@ import './App.css';
 import TicketList from './TicketList';
 import CreateTicketForm from './CreateTicketForm';
 import AskBox from './AskBox';
+import StatusCounts from './StatusCounts';
 import LoginPage from './LoginPage';
 import RegisterPage from './RegisterPage';
 import ProtectedRoute from './ProtectedRoute';
@@ -196,8 +197,27 @@ function App() {
   useEffect(() => {
     if (!loggedIn) return;
 
+    // Swap the updated ticket into the list; prev is always the latest list
+    function handleTicketUpdated(updated) {
+      setTickets((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
+    }
+
+    // Add a new ticket to the top, unless it's already in the list
+    function handleTicketCreated(newTicket) {
+      setTickets((prev) =>
+        prev.some((t) => t.id === newTicket.id) ? prev : [newTicket, ...prev]
+      );
+    }
+
+    socket.on('ticket:updated', handleTicketUpdated);
+    socket.on('ticket:created', handleTicketCreated);
     socket.connect();
-    return () => socket.disconnect();
+
+    return () => {
+      socket.off('ticket:updated', handleTicketUpdated);
+      socket.off('ticket:created', handleTicketCreated);
+      socket.disconnect();
+    };
   }, [loggedIn]);
 
  
@@ -243,6 +263,9 @@ function App() {
             <ProtectedRoute loggedIn={loggedIn}>
               <button onClick={logout}>Log out</button>
               {user?.role === 'customer' && <AskBox onUnauthorized={handleUnauthorized} />}
+              {(user?.role === 'agent' || user?.role === 'admin') && (
+                <StatusCounts tickets={tickets} onUnauthorized={handleUnauthorized} />
+              )}
               <CreateTicketForm onCreate={createTicket} />
               <TicketList
                 tickets={tickets}
