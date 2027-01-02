@@ -78,6 +78,8 @@ app.post('/tickets', authenticate, async (req, res) => {
             [title, description, customerId]
         );
 
+        io.to('agents').emit('ticket:created', result.rows[0]);
+
         res.status(201).json(result.rows[0]);
 
     } catch (error) {
@@ -149,13 +151,13 @@ app.get('/tickets', authenticate, async (req, res) => {
         if (req.user.role === 'customer') {
             // Customer sees only their own tickets
             result = await pool.query(
-                'SELECT * FROM tickets WHERE customer_id = $1 ORDER BY id',
+                'SELECT * FROM tickets WHERE customer_id = $1 ORDER BY id DESC',
                 [req.user.id]
             );
         } else {
             // Agents and admins see all tickets
             result = await pool.query(
-                'SELECT * FROM tickets ORDER BY id'
+                'SELECT * FROM tickets ORDER BY id DESC'
             );
         }
 
@@ -174,7 +176,7 @@ app.get('/tickets', authenticate, async (req, res) => {
 app.patch('/tickets/:id/status', authenticate,requireRole('agent', 'admin'),async (req, res) => {
     try {
         const id = Number(req.params.id);
-        const { status } = req.body;
+        const { status } = req.body || {};
 
         // Validate ticket ID
         if (!Number.isInteger(id) || id <= 0) {
@@ -203,8 +205,13 @@ app.patch('/tickets/:id/status', authenticate,requireRole('agent', 'admin'),asyn
                 message: 'Ticket not found'
             });
         }
+        const updated = result.rows[0];
 
-        res.json(result.rows[0]);
+        // Tell all staff, and the customer who owns this ticket
+        io.to('agents').emit('ticket:updated', updated);
+        io.to('user:' + updated.customer_id).emit('ticket:updated', updated);
+
+        res.json(updated);
 
     } catch (error) {
         console.error('Error updating ticket:', error);
